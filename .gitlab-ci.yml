@@ -1,0 +1,82 @@
+stages:
+  - build
+  - test
+  - security
+  - deploy
+
+variables:
+  DOCKER_DRIVER: overlay2
+  DOCKER_TLS_CERTDIR: ""
+
+cache:
+  paths:
+    - node_modules/
+    - .yarn
+
+before_script:
+  - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+
+build:
+  stage: build
+  script:
+    - docker build -t $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA .
+    - docker push $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
+  only:
+    - main
+    - develop
+
+test:
+  stage: test
+  script:
+    - yarn install
+    - yarn test:unit
+    - yarn test:integration
+    - yarn test:e2e
+  artifacts:
+    reports:
+      junit: junit.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/cobertura-coverage.xml
+
+security:
+  stage: security
+  script:
+    - yarn audit
+    - docker scan $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
+    - trivy image $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
+  allow_failure: true
+
+deploy_dev:
+  stage: deploy
+  script:
+    - kubectl set image deployment/auth-service auth-service=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA -n development
+    - kubectl set image deployment/user-service user-service=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA -n development
+    - kubectl rollout status deployment/auth-service -n development
+    - kubectl rollout status deployment/user-service -n development
+  environment:
+    name: development
+  only:
+    - develop
+
+deploy_staging:
+  stage: deploy
+  script:
+    - kubectl set image deployment/auth-service auth-service=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA -n staging
+    - kubectl rollout status deployment/auth-service -n staging
+  environment:
+    name: staging
+  only:
+    - main
+  when: manual
+
+deploy_production:
+  stage: deploy
+  script:
+    - kubectl set image deployment/auth-service auth-service=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA -n production
+    - kubectl rollout status deployment/auth-service -n production
+  environment:
+    name: production
+  only:
+    - tags
+  when: manual

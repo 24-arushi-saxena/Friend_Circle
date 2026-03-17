@@ -1,0 +1,41 @@
+{
+  "name": "voice-gaming-platform",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "services/*",
+    "shared/*",
+    "mobile",
+    "web",
+    "landing"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev:services\" \"npm run dev:mobile\"",
+    "dev:services": "docker-compose -f infrastructure/docker/docker-compose.dev.yml up",
+    "dev:mobile": "cd mobile && npm run ios",
+    "build": "npm run build:services && npm run build:mobile",
+    "build:services": "lerna run build --scope=services/*",
+    "build:mobile": "cd mobile && npm run build",
+    "test": "lerna run test",
+    "test:coverage": "lerna run test:cov",
+    "lint": "lerna run lint",
+    "format": "lerna run format",
+    "deploy:dev": "./scripts/deployment/deploy-dev.sh",
+    "deploy:staging": "./scripts/deployment/deploy-staging.sh",
+    "deploy:prod": "./scripts/deployment/deploy-prod.sh",
+    "clean": "lerna clean && rm -rf node_modules"
+  },
+  "devDependencies": {
+    "lerna": "^7.0.0",
+    "concurrently": "^8.0.0",
+    "typescript": "^5.0.0",
+    "eslint": "^8.0.0",
+    "prettier": "^3.0.0",
+    "husky": "^8.0.0",
+    "lint-staged": "^15.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  }
+}
